@@ -1,0 +1,144 @@
+<mujoco model="g1 scene hotice mesh">
+    <!-- Playback scene template (CPU MuJoCo). Never loaded directly: set_scene_for_xml() points
+         the obstacle mesh (placeholder: TypiObs/empty/obs.obj) at the chosen scene and writes
+         the patched copy to scene_mjx_feetonly_mesh_hotice_tmp.xml. Also holds the lights and
+         the contact pairs (hand/torso/pelvis/head <-> floor and box). -->
+    <include file="g1_mjx_feetonly_torque_hotice.xml"/>
+
+    <statistic center="0 0 0.7" extent="1.2" meansize="0.04"/>
+
+    <visual>
+        <!-- Dim headlight so the directional key/fill/rim lights below actually shape the
+             scene (a bright headlight flattens everything out on camera). -->
+        <headlight diffuse="0.38 0.38 0.40" ambient="0.34 0.35 0.38" specular="0.25 0.25 0.25"/>
+        <rgba force="1 0 0 1"/>
+        <!-- offwidth/offheight cap the offscreen framebuffer, i.e. the max video resolution
+             mujoco.Renderer can request (default 640x480). 1920x1080 allows 720p/1080p capture. -->
+        <global azimuth="140" elevation="-20" offwidth="1920" offheight="1080"/>
+        <!-- shadowclip scales the directional-light shadow frustum by statistic/extent (1.2 m).
+             The default (1.0) only covers ~1 m, so the infinite floor plane past that edge fills
+             with speckled shadow acne on camera; 12 (~14 m) clears it at shadowsize 8192. -->
+        <map force="0.01" shadowclip="12.0"/>
+        <scale forcewidth="0.3" contactwidth="0.5" contactheight="0.2"/>
+        <quality shadowsize="8192" offsamples="8"/>
+    </visual>
+
+    <sensor>
+        <gyro name="imu-torso-angular-velocity" site="imu_in_torso" noise="5e-4" cutoff="34.9"/>
+        <accelerometer name="imu-torso-linear-acceleration" site="imu_in_torso" noise="1e-2" cutoff="157"/>
+        <gyro name="imu-pelvis-angular-velocity" site="imu_in_pelvis" noise="5e-4" cutoff="34.9"/>
+        <accelerometer name="imu-pelvis-linear-acceleration" site="imu_in_pelvis" noise="1e-2" cutoff="157"/>
+    </sensor>
+
+    <asset>
+        <texture type="skybox" builtin="gradient"
+                 rgb1="0.95 0.97 1.00" rgb2="0.70 0.80 0.95"
+                 width="1024" height="1024"/>
+        <!-- White floor ruled with black grid lines: mark="edge" draws the tile borders in
+             markrgb, and both checker colors are white so only the lines show. -->
+        <!-- Line thickness is a fixed pixel count of the texture, so keep width/height small
+             (128 -> lines about 1% of a tile); at 1024 the grid is invisible past a metre. -->
+        <texture name="groundplane" type="2d" builtin="checker"
+                 rgb1="0.60 0.60 0.62" rgb2="0.60 0.60 0.62" markrgb="0 0 0"
+                 width="128" height="128"
+                 mark="edge"/>
+        <!-- specular=0: any highlight blows the tiles back out to white near the camera,
+             which is what made the robot hard to read against the floor. -->
+        <material name="groundplane" texture="groundplane"
+                  texuniform="true"
+                  texrepeat="2 2"
+                  reflectance="0.0"
+                  specular="0.0"
+                  shininess="0.0"/>
+        <!-- Obstacle mesh: green texture mapped the same way the original brick material was —
+             the obs.obj meshes carry no UVs, so MuJoCo projects one copy of the image over the
+             whole scene and different blocks pick up different parts of it. -->
+        <texture name="tex_obstacle" type="2d" file="texture_blue.png"/>
+        <material name="mat_obstacle"
+                  texture="tex_obstacle"
+                  reflectance="0.10"
+                  specular="0.20"
+                  shininess="0.30"/>
+        <!-- Carried box: cube-cross cardboard texture (box_cardboard.png).
+             texuniform="false" -> one image per face, so the tape strip stays centered on the
+             lid whatever box half-size domain randomization picks. -->
+        <texture name="tex_cardboard" type="cube"
+                 file="box_cardboard.png"
+                 gridsize="3 4" gridlayout=".U..LFRB.D.."/>
+        <material name="mat_cardboard"
+                  texture="tex_cardboard"
+                  texuniform="false"
+                  reflectance="0.0"
+                  specular="0.12"
+                  shininess="0.15"/>
+        <!-- Support pillar: kept for the model layout, hidden from the renderer. -->
+        <material name="mat_support" rgba="0 0 0 0"/>
+        <mesh name="scene_mesh" file="../TypiObs/empty/obs.obj"/>
+    </asset>
+
+    <worldbody>
+        <!-- Three-point rig: angled key (the only shadow caster), soft fill from the
+             opposite side, and a low rim light to separate the robot from the floor. -->
+        <light name="key" pos="2.5 -3.0 4.5" dir="-0.45 0.55 -0.90" directional="true"
+               diffuse="0.72 0.71 0.68" specular="0.30 0.30 0.30" castshadow="true"/>
+        <light name="fill" pos="-3.0 2.5 3.0" dir="0.60 -0.50 -0.80" directional="true"
+               diffuse="0.34 0.35 0.39" specular="0.05 0.05 0.05" castshadow="false"/>
+        <light name="rim" pos="-2.0 -3.0 1.5" dir="0.40 0.75 -0.30" directional="true"
+               diffuse="0.22 0.23 0.26" specular="0.10 0.10 0.10" castshadow="false"/>
+        <body name="scene" pos="-0.5 -1.0 0">
+            <!-- contype/conaffinity=8 (bit-3): isolated bit, so the obstacle mesh does NOT
+                 auto-collide with the box (bits 0+1), floor (bits 0+2), or support (bits 1+2).
+                 Robot-obstacle interaction is handled via HumanoidPF fields, not physical contact. -->
+            <geom type="mesh" mesh="scene_mesh" contype="8" conaffinity="8" material="mat_obstacle"/>
+        </body>
+        <geom name="floor" size="0 0 0.01" type="plane" material="groundplane" contype="5" conaffinity="5"/>
+        <!-- Box body with freejoint; rests on box_support surface. Position set by env reset.
+             contype=3 (bits 0+1): bit-0 -> robot contacts, bit-1 -> support contact. -->
+        <body name="carried_box" pos="0.35 0 1.0">
+            <freejoint name="box_joint"/>
+            <geom name="box_geom" type="box" size="0.15 0.2 0.15"
+                  contype="3" conaffinity="3" condim="3" friction="2.0 0.5 0.5"
+                  material="mat_cardboard" mass="1.5"/>
+            <site name="box_center" pos="0 0 0" size="0.02"/>
+        </body>
+        <!-- Support surface: freejoint body (not mocap) so MJX contact detection works.
+             Repositioned via qpos in env reset; velocity zeroed each step to pin it.
+             mass=1000 makes it effectively immovable under box/robot contact forces.
+             contype=2/conaffinity=2 (bit-1 only): collides with box but not robot or floor. -->
+        <body name="box_support" pos="0.35 0 0.3">
+            <freejoint name="support_joint"/>
+            <geom name="box_support_col" type="box" size="0.2 0.25 0.3"
+                  contype="6" conaffinity="6" condim="3"
+                  mass="1000" material="mat_support"/>
+        </body>
+    </worldbody>
+
+    <contact>
+        <!-- Robot-box contacts (temporarily disabled) -->
+        <pair geom1="left_hand_collision"           geom2="box_geom" condim="3" friction="0.9 0.9 0.5"/>
+        <pair geom1="right_hand_collision"          geom2="box_geom" condim="3" friction="0.9 0.9 0.5"/>
+        <pair geom1="left_wrist_collision"          geom2="box_geom" condim="3" friction="1.0 0.5 0.5"/>
+        <pair geom1="right_wrist_collision"         geom2="box_geom" condim="3" friction="1.0 0.5 0.5"/>
+        <pair geom1="left_elbow_collision"          geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="right_elbow_collision"         geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="left_shoulder_yaw_collision"   geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="right_shoulder_yaw_collision"  geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="torso_collision"               geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="head_collision"                geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="pelvis_collision"              geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="left_thigh"                    geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+        <pair geom1="right_thigh"                   geom2="box_geom" condim="3" friction="0.5 0.5 0.5"/>
+
+        <!-- Floor contacts for body parts that have no default floor collision -->
+        <pair geom1="left_shin"            geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="right_shin"           geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="left_thigh"           geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="right_thigh"          geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="left_hand_collision"  geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="right_hand_collision" geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="pelvis_collision"     geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="torso_collision"      geom2="floor"      condim="3" friction="0.5 0.5"/>
+        <pair geom1="head_collision"       geom2="floor"      condim="3" friction="0.5 0.5"/>
+    </contact>
+
+</mujoco>

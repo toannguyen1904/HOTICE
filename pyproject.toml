@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=75.8.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hotice"
+version = "0.1.0"
+description = "HOTICE: whole-body humanoid object transportation in cluttered environments"
+requires-python = "==3.12.9"
+dependencies = [
+    "numpy==2.1.3",
+    "jax[cuda12]==0.4.38",
+    "jaxlie",
+    "flax==0.10.4",
+    "brax==0.12.3",
+    "playground==0.0.4",
+    "mujoco==3.3.1",
+    "ml_collections==1.1.0",
+    "absl-py>=2.2.2",
+    "tyro",
+    "colorlog",
+    "wandb>=0.22.2",
+    "scipy==1.16.3",
+    "scikit-fmm>=2025.6.23",
+    "scikit-image>=0.26.0",
+    "trimesh>=4.9.0",
+    "pyglet<2",            # trimesh viewer (tools/view_scene_mesh.py)
+    "imageio>=2.37.0",
+    "imageio-ffmpeg>=0.6.0",
+    "onnxruntime==1.23.2",
+    "tensorflow==2.19.0",
+    "tf2onnx",
+]
+
+
+[tool.setuptools]
+packages = ["hotice"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # re-exports and task registration

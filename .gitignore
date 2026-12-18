@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+
+# Editors / OS
+.idea/
+.vscode/
+.history/
+.DS_Store
+
+# Downloaded or generated data (see README: Data and checkpoints)
+data/logs/
+data/warmstart/
+data/eval/
+data/3D-FRONT/
+data/assets/TypiObs/
+data/assets/RandObs/
+data/assets/RealObs/
+data/assets/mujoco_menagerie/
+# Download metadata written by hf download
+.cache/
+# Scene XMLs written at runtime by set_scene_for_xml()
+data/assets/unitree_g1/*_tmp*.xml
+
+# Outputs
+wandb/
+vis/
+*.mp4
+MUJOCO_LOG.TXT
+*.log
