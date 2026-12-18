@@ -2,7 +2,7 @@
 
 # HOTICE: Whole-Body Humanoid Object Transportation in Cluttered Environments
 
-[Paper](https://arxiv.org/abs/2609.25363) | [Website](https://hotice2027.github.io)
+[Paper](https://arxiv.org/abs/2609.25363) | [Website](https://toannguyen1904.github.io/hotice)
 
 </div>
 
